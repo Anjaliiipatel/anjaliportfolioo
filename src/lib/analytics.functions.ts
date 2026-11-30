@@ -18,6 +18,7 @@ export type RecentVisit = {
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
+  link_label: string | null;
 };
 
 export type PeriodCompare = {
@@ -79,11 +80,11 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
     const since = new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
     const prevSince = new Date(now - 2 * days * 24 * 60 * 60 * 1000).toISOString();
 
-    const [viewsRes, prevViewsRes, eventsRes] = await Promise.all([
+    const [viewsRes, prevViewsRes, eventsRes, linksRes] = await Promise.all([
       supabaseAdmin
         .from("page_views")
         .select(
-          "path,referrer,device,browser,os,country,region,city,org,language,screen_size,timezone,visitor_hash,created_at,utm_source,utm_medium,utm_campaign",
+          "path,referrer,device,browser,os,country,region,city,org,language,screen_size,timezone,visitor_hash,created_at,utm_source,utm_medium,utm_campaign,ref_code",
         )
         .gte("created_at", since)
         .order("created_at", { ascending: false })
@@ -100,7 +101,9 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
         .gte("created_at", since)
         .order('created_at', { ascending: false })
         .limit(50000),
+      supabaseAdmin.from("tracked_links").select("code,label"),
     ]);
+    const linkLabels = new Map((linksRes.data ?? []).map((l) => [l.code, l.label]));
 
     if (viewsRes.error) throw new Error(viewsRes.error.message);
     if (prevViewsRes.error) throw new Error(prevViewsRes.error.message);
@@ -157,6 +160,7 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
       utm_source: (r.utm_source as string | null) ?? null,
       utm_medium: (r.utm_medium as string | null) ?? null,
       utm_campaign: (r.utm_campaign as string | null) ?? null,
+      link_label: r.ref_code ? linkLabels.get(r.ref_code) ?? null : null,
     }));
 
     const eventRows = eventsRes.data ?? [];
@@ -224,4 +228,56 @@ export const checkPortfolioLinks = createServerFn({ method: 'POST' })
       } catch { return { label: target.label, status: 'unknown' as const, code: null }; }
     }));
     return { checkedAt: new Date().toISOString(), links };
+  });
+
+export type TrackedLink = { id: string; code: string; label: string; created_at: string; visits: number; lastVisit: string | null };
+
+function assertPassword(password: unknown) {
+  const expected = process.env['ANALYTICS_DASHBOARD_TOKEN'] ?? '';
+  if (!expected || !timingSafeEqual(String(password ?? ''), expected)) throw new Error('Incorrect password.');
+}
+
+export const listTrackedLinks = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string }) => data)
+  .handler(async ({ data }): Promise<TrackedLink[]> => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const [links, views] = await Promise.all([
+      supabaseAdmin.from('tracked_links').select('id,code,label,created_at').order('created_at', { ascending: false }),
+      supabaseAdmin.from('page_views').select('ref_code,created_at').not('ref_code', 'is', null).order('created_at', { ascending: false }).limit(50000),
+    ]);
+    if (links.error) throw new Error(links.error.message);
+    const stats = new Map<string, { visits: number; last: string }>();
+    for (const v of views.data ?? []) {
+      const s = stats.get(v.ref_code!);
+      if (s) s.visits++; else stats.set(v.ref_code!, { visits: 1, last: v.created_at });
+    }
+    return (links.data ?? []).map((l) => ({ ...l, visits: stats.get(l.code)?.visits ?? 0, lastVisit: stats.get(l.code)?.last ?? null }));
+  });
+
+export const createTrackedLink = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string; label: string }) => {
+    const label = String(data.label ?? '').trim().slice(0, 80);
+    if (!label) throw new Error('Give the link a label.');
+    return { password: String(data.password ?? ''), label };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    const { error } = await supabaseAdmin.from('tracked_links').insert({ code, label: data.label });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteTrackedLink = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string; id: string }) => data)
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error } = await supabaseAdmin.from('tracked_links').delete().eq('id', String(data.id));
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

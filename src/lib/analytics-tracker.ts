@@ -165,6 +165,22 @@ function buildCommonPayload(path: string) {
   };
 }
 
+const REF_KEY = "portfolio_ref_code";
+
+// Personal tracked links: ?r=<code> labels the visit; remembered for the tab session.
+function getRefCode(): string | null {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get("r");
+    if (fromUrl && /^[a-z0-9]{6,16}$/.test(fromUrl)) {
+      window.sessionStorage.setItem(REF_KEY, fromUrl);
+      return fromUrl;
+    }
+    return window.sessionStorage.getItem(REF_KEY);
+  } catch {
+    return null;
+  }
+}
+
 let lastTracked = "";
 
 export async function trackPageView(path: string) {
@@ -181,6 +197,7 @@ export async function trackPageView(path: string) {
 
   await supabase.from("page_views").insert({
     ...common,
+    ref_code: getRefCode(),
     country: geo.country,
     region: geo.region,
     city: geo.city,

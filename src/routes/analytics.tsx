@@ -8,6 +8,7 @@ import {
   type RecentVisit,
 } from "@/lib/analytics.functions";
 import { isOwner, setOwner } from "@/lib/analytics-tracker";
+import { TrackedLinks } from "@/components/tracked-links";
 import { InterestReport, ProjectReport, EngagementReport, HealthReport } from "@/components/analytics-reports";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,7 @@ import {
   Mail,
   FolderGit2,
   Gauge,
+  Link2,
 } from "lucide-react";
 
 
@@ -56,7 +58,7 @@ export const Route = createFileRoute("/analytics")({
 
 const PW_KEY = "analytics_pw";
 
-type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals" | "projects" | "engagement" | "health";
+type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals" | "projects" | "engagement" | "health" | "links";
 
 function AnalyticsPage() {
   const fetchSummary = useServerFn(getAnalyticsSummary);
@@ -215,6 +217,7 @@ function AnalyticsPage() {
     { key: "engagement", label: "Engagement", icon: Clock },
     { key: "health", label: "Site health", icon: Gauge },
     { key: "live", label: "Live feed", icon: Activity },
+    { key: "links", label: "Tracked links", icon: Link2 },
   ];
 
   return (
@@ -412,6 +415,7 @@ function AnalyticsPage() {
               {section === "engagement" && <EngagementReport data={data} />}
               {section === "health" && <HealthReport data={data} password={password} />}
               {section === "live" && <Live data={data} />}
+              {section === "links" && <TrackedLinks password={password} />}
             </>
           )}
         </main>
@@ -626,7 +630,7 @@ function Live({ data }: { data: AnalyticsSummary }) {
     const q = query.trim().toLowerCase();
     if (!q) return data.recent;
     return data.recent.filter((r) =>
-      [r.path, r.city, r.region, r.country, r.org, r.device, r.browser, r.os, r.referrer]
+      [r.link_label, r.path, r.city, r.region, r.country, r.org, r.device, r.browser, r.os, r.referrer]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
@@ -887,6 +891,7 @@ function RecentTable({
     browser: string | null;
     os: string | null;
     referrer: string | null;
+    link_label?: string | null;
   }>;
 }) {
   if (rows.length === 0)
@@ -898,6 +903,7 @@ function RecentTable({
           <tr className="text-left text-xs uppercase text-muted-foreground">
             <th className="py-2 px-3 font-medium">When</th>
             <th className="py-2 px-3 font-medium">Page</th>
+            <th className="py-2 px-3 font-medium">Tracked link</th>
             <th className="py-2 px-3 font-medium">Who (org / ISP)</th>
             <th className="py-2 px-3 font-medium">Location</th>
             <th className="py-2 px-3 font-medium">Device</th>
@@ -924,6 +930,13 @@ function RecentTable({
                 </td>
                 <td className="py-2 px-3 truncate max-w-[180px]" title={r.path}>
                   {r.path}
+                </td>
+                <td className="py-2 px-3 truncate max-w-[160px]" title={r.link_label ?? ""}>
+                  {r.link_label ? (
+                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{r.link_label}</span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </td>
                 <td
                   className="py-2 px-3 truncate max-w-[200px]"

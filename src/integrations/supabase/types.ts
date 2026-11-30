@@ -95,6 +95,7 @@ export type Database = {
           org: string | null
           os: string | null
           path: string
+          ref_code: string | null
           referrer: string | null
           region: string | null
           screen_size: string | null
@@ -115,6 +116,7 @@ export type Database = {
           org?: string | null
           os?: string | null
           path: string
+          ref_code?: string | null
           referrer?: string | null
           region?: string | null
           screen_size?: string | null
@@ -135,6 +137,7 @@ export type Database = {
           org?: string | null
           os?: string | null
           path?: string
+          ref_code?: string | null
           referrer?: string | null
           region?: string | null
           screen_size?: string | null
@@ -143,6 +146,27 @@ export type Database = {
           utm_medium?: string | null
           utm_source?: string | null
           visitor_hash?: string | null
+        }
+        Relationships: []
+      }
+      tracked_links: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          label: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          label: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          label?: string
         }
         Relationships: []
       }
