@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep analytics aggregation in a browser-safe pure module so interest, engagement, and performance calculations can be tested without secrets.
+- Extend the existing private analytics store without replacing its history; mirror business click events to the injected Lovable collector and let it own its automatic engagement/vital events.
+- Collect portfolio telemetry only after guest entry, excluding owner-marked browsers and administrative paths; report error categories rather than visitor error text.
+- Link health checks must use a fixed server-owned allowlist, authorize with the dashboard password, and classify blocked or throttled checks as unknown rather than broken.

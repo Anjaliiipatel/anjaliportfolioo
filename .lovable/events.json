@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.contact_email_click": {
+      "event_schema_version": 1,
+      "description": "A visitor clicks the portfolio email contact link.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    "project.contact_github_click": {
+      "event_schema_version": 1,
+      "description": "A visitor clicks the GitHub contact link.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    "project.contact_linkedin_click": {
+      "event_schema_version": 1,
+      "description": "A visitor clicks the LinkedIn contact link.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    "project.project_repo_click": {
+      "event_schema_version": 1,
+      "description": "A visitor opens a project source link or research evaluation notes.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "portfolio",
+              "research",
+              "github_activity"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "area"
+        ],
+        "type": "object"
+      }
+    },
+    "project.resume_download": {
+      "event_schema_version": 1,
+      "description": "A visitor clicks the résumé download link.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    "project.resume_view": {
+      "event_schema_version": 1,
+      "description": "A visitor clicks to view the résumé.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    }
+  }
+}

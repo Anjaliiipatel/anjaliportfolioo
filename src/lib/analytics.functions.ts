@@ -1,4 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { buildInsights, type AnalyticsInsights } from './analytics-insights';
+import resume from '@/assets/resume.pdf.asset.json';
+import headshot from '@/assets/headshot.png.asset.json';
 
 export type RecentVisit = {
   created_at: string;
@@ -43,6 +46,8 @@ export type AnalyticsSummary = {
   byUtmCampaign: Array<{ campaign: string; views: number }>;
   events: Array<{ name: string; count: number }>;
   recent: RecentVisit[];
+  insights: AnalyticsInsights;
+  truncated: boolean;
 };
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -55,7 +60,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 export const verifyAdminPassword = createServerFn({ method: "POST" })
   .inputValidator((data: { password: string }) => data)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const expected = process.env.ANALYTICS_DASHBOARD_TOKEN ?? "";
+    const expected = process.env['ANALYTICS_DASHBOARD_TOKEN'] ?? "";
     if (!expected) throw new Error("Admin password is not configured.");
     return { ok: timingSafeEqual(String(data.password ?? ""), expected) };
   });
@@ -63,7 +68,7 @@ export const verifyAdminPassword = createServerFn({ method: "POST" })
 export const getAnalyticsSummary = createServerFn({ method: "POST" })
   .inputValidator((data: { password: string; days?: number }) => data)
   .handler(async ({ data }): Promise<AnalyticsSummary> => {
-    const expected = process.env.ANALYTICS_DASHBOARD_TOKEN ?? "";
+    const expected = process.env['ANALYTICS_DASHBOARD_TOKEN'] ?? "";
     if (!expected || !timingSafeEqual(String(data.password ?? ""), expected)) {
       throw new Error("Incorrect password.");
     }
@@ -91,8 +96,9 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
         .limit(50000),
       supabaseAdmin
         .from("analytics_events")
-        .select("name")
+        .select("name,metadata,visitor_hash,created_at")
         .gte("created_at", since)
+        .order('created_at', { ascending: false })
         .limit(50000),
     ]);
 
@@ -154,7 +160,7 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
     }));
 
     const eventRows = eventsRes.data ?? [];
-    const eventCounts = bucket(eventRows.map((r) => r.name));
+    const eventCounts = bucket(eventRows.filter(r => !['engagement_sample', 'web_vital', 'site_error'].includes(r.name)).map((r) => r.name));
 
     return {
       totalViews,
@@ -193,5 +199,29 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
       byUtmCampaign: bucket(safe.map((r) => r.utm_campaign)).slice(0, 10).map((x) => ({ campaign: x.key, views: x.views })),
       events: eventCounts.map((x) => ({ name: x.key, count: x.views })),
       recent,
+      insights: buildInsights(safe, eventRows, now),
+      truncated: safe.length === 50000 || eventRows.length === 50000,
     };
+  });
+
+export type LinkHealth = { label: string; status: 'healthy' | 'broken' | 'unknown'; code: number | null };
+
+export const checkPortfolioLinks = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string }) => data)
+  .handler(async ({ data }): Promise<{ checkedAt: string; links: LinkHealth[] }> => {
+    const expected = process.env['ANALYTICS_DASHBOARD_TOKEN'] ?? '';
+    if (!expected || !timingSafeEqual(String(data.password ?? ''), expected)) throw new Error('Incorrect password.');
+    const targets = [
+      { label: 'Résumé PDF', url: new URL(resume.url, 'https://anjalipatel.app').href },
+      { label: 'Headshot', url: new URL(headshot.url, 'https://anjalipatel.app').href },
+      ...['aws-cloud-guardrail', 'aws-cloudtrail', 'cli_project_COMPLETE', 'Mini-EDR', 'secure-ics-system', 'llm-prompt-evaluation'].map(repo => ({ label: repo, url: `https://github.com/Anjaliiipatel/${repo}` })),
+    ];
+    const links = await Promise.all(targets.map(async target => {
+      try {
+        const res = await fetch(target.url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
+        const status: LinkHealth['status'] = res.ok ? 'healthy' : [404, 410].includes(res.status) ? 'broken' : 'unknown';
+        return { label: target.label, status, code: res.status };
+      } catch { return { label: target.label, status: 'unknown' as const, code: null }; }
+    }));
+    return { checkedAt: new Date().toISOString(), links };
   });

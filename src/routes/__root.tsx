@@ -77,14 +77,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Anjali Patel — Cybersecurity Portfolio" },
+      { name: "description", content: "Anjali Patel's security research, projects, and experience." },
+      { name: "author", content: "Anjali Patel" },
+      { property: "og:title", content: "Anjali Patel — Cybersecurity Portfolio" },
+      { property: "og:description", content: "Security research, cloud defense, and hands-on cybersecurity projects." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -118,25 +117,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
-
-  useEffect(() => {
-    let cancelled = false;
-    const fire = () => {
-      if (cancelled) return;
-      const path = router.state.location.pathname;
-      // lazy import to keep SSR clean
-      import("../lib/analytics-tracker").then(({ trackPageView }) => {
-        if (!cancelled) void trackPageView(path);
-      });
-    };
-    fire();
-    const unsub = router.subscribe("onResolved", fire);
-    return () => {
-      cancelled = true;
-      unsub();
-    };
-  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>

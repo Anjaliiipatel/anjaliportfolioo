@@ -3,7 +3,15 @@ import { useEffect, useState } from "react";
 import { isOwner, setOwner } from "@/lib/analytics-tracker";
 
 export const Route = createFileRoute("/me")({
-  head: () => ({ meta: [{ title: "Tracking preferences" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: 'Tracking Preferences · Anjali Patel' },
+    { name: 'description', content: 'Manage owner traffic exclusion for Anjali Patel’s portfolio.' },
+    { property: 'og:title', content: 'Tracking Preferences · Anjali Patel' },
+    { property: 'og:description', content: 'Portfolio owner traffic preferences.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary' },
+    { name: 'robots', content: 'noindex' },
+  ] }),
   component: MePage,
 });
 

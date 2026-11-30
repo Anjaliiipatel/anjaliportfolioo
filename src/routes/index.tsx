@@ -7,7 +7,7 @@ import isc2Badge from "@/assets/isc2-badge.jpg.asset.json";
 import awsBadge from "@/assets/aws-badge.jpg.asset.json";
 import anthropicBadge from "@/assets/anthropic-badge.jpg.asset.json";
 import { useReveal } from "@/hooks/use-reveal";
-import { trackEvent, setOwner } from "@/lib/analytics-tracker";
+import { trackEvent, trackPageView, setOwner, canTrackPortfolio, startPortfolioTelemetry } from "@/lib/analytics-tracker";
 
 function VisitorGate({ onContinue }: { onContinue: () => void }) {
   return (
@@ -542,7 +542,7 @@ function GitHubActivity() {
                 href={r.html_url}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => void trackEvent("project_repo_click", { project: r.name })}
+                onClick={() => { void trackEvent('project_repo_click', { project: r.name }); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.project_repo_click', { area: 'github_activity' }); }}
                 className="group p-4 rounded-lg border border-border bg-background/40 hover:border-primary/50 hover:-translate-y-0.5 transition-all duration-300"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -567,6 +567,12 @@ function GitHubActivity() {
 
 function Portfolio() {
   const [showGate, setShowGate] = useState(true);
+  useEffect(() => {
+    if (!showGate) {
+      void trackPageView('/');
+      return startPortfolioTelemetry();
+    }
+  }, [showGate]);
   if (showGate) return <VisitorGate onContinue={() => setShowGate(false)} />;
   return (
     <div className="min-h-screen">
@@ -592,6 +598,7 @@ function Portfolio() {
           </div>
           <a
             href="mailto:anjalipatel0621@gmail.com"
+            onClick={() => { void trackEvent('contact_email_click'); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.contact_email_click', {}); }}
             className="hidden sm:inline-flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-md border border-primary/40 text-primary hover:bg-primary/10 transition-colors"
           >
             <Mail className="w-3.5 h-3.5" /> get in touch
@@ -657,6 +664,7 @@ function Portfolio() {
             </a>
             <a
               href="https://github.com/Anjaliiipatel"
+              onClick={() => { void trackEvent('contact_github_click'); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.contact_github_click', {}); }}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-border bg-surface hover:border-primary/50 hover:-translate-y-0.5 transition-all duration-300"
@@ -665,6 +673,7 @@ function Portfolio() {
             </a>
             <a
               href="https://www.linkedin.com/in/anjali-patelll/"
+              onClick={() => { void trackEvent('contact_linkedin_click'); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.contact_linkedin_click', {}); }}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-md border border-border bg-surface hover:border-primary/50 hover:-translate-y-0.5 transition-all duration-300"
@@ -676,7 +685,7 @@ function Portfolio() {
                 href={resumePdf.url}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => void trackEvent("resume_view")}
+                onClick={() => { void trackEvent('resume_view'); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.resume_view', {}); }}
                 className="inline-flex items-center gap-2 px-5 py-3 hover:text-primary transition-colors"
               >
                 <FileText className="w-4 h-4" /> View Resume
@@ -687,7 +696,7 @@ function Portfolio() {
                 download="Anjali_Patel_Resume.pdf"
                 aria-label="Download resume"
                 title="Download resume"
-                onClick={() => void trackEvent("resume_download")}
+                onClick={() => { void trackEvent('resume_download'); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.resume_download', {}); }}
                 className="inline-flex items-center px-3 hover:text-primary transition-colors"
               >
                 <ArrowUpRight className="w-4 h-4 rotate-90" />
@@ -863,7 +872,7 @@ function Portfolio() {
                             href={`https://github.com/${GH_USER}/${p.repo}`}
                             target="_blank"
                             rel="noreferrer"
-                            onClick={() => void trackEvent("project_repo_click", { project: p.title })}
+                            onClick={() => { void trackEvent('project_repo_click', { project: p.title }); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.project_repo_click', { area: 'portfolio' }); }}
                             className="mt-5 inline-flex items-center gap-2 text-xs font-mono text-primary hover:underline underline-offset-4"
                           >
                             <Github className="w-3.5 h-3.5" /> View source
@@ -911,7 +920,7 @@ function Portfolio() {
                     href={`https://github.com/${GH_USER}/${r.repo}`}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={() => void trackEvent("project_repo_click", { project: r.title })}
+                    onClick={() => { void trackEvent('project_repo_click', { project: r.title }); if (canTrackPortfolio()) window.__lovableEvents?.track?.('project.project_repo_click', { area: 'research' }); }}
                     className="ml-auto inline-flex items-center gap-1.5 text-xs font-mono text-primary hover:underline underline-offset-4"
                   >
                     <Github className="w-3.5 h-3.5" /> Read the evaluation notes
@@ -1138,7 +1147,14 @@ function ContactLink({
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
-      onClick={() => event && void trackEvent(event)}
+      onClick={() => {
+        if (!event) return;
+        void trackEvent(event);
+        if (!canTrackPortfolio()) return;
+        if (event === 'contact_email_click') window.__lovableEvents?.track?.('project.contact_email_click', {});
+        if (event === 'contact_linkedin_click') window.__lovableEvents?.track?.('project.contact_linkedin_click', {});
+        if (event === 'contact_github_click') window.__lovableEvents?.track?.('project.contact_github_click', {});
+      }}
       className="group inline-flex items-center gap-2 px-5 py-3 rounded-md bg-background border border-border hover:border-primary hover:text-primary transition-all"
     >
       <Icon className="w-4 h-4" />

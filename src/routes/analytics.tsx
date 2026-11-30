@@ -8,6 +8,8 @@ import {
   type RecentVisit,
 } from "@/lib/analytics.functions";
 import { isOwner, setOwner } from "@/lib/analytics-tracker";
+import { InterestReport, ProjectReport, EngagementReport, HealthReport } from "@/components/analytics-reports";
+import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard,
   Users,
@@ -32,19 +34,29 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Mail,
+  FolderGit2,
+  Gauge,
 } from "lucide-react";
 
 
 export const Route = createFileRoute("/analytics")({
   head: () => ({
-    meta: [{ title: "Admin · Analytics" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: 'Admin Analytics · Anjali Patel' },
+      { name: 'description', content: 'Private portfolio analytics, visitor interest, engagement, and site health.' },
+      { property: 'og:title', content: 'Admin Analytics · Anjali Patel' },
+      { property: 'og:description', content: 'Owner-only portfolio analytics dashboard.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary' },
+      { name: 'robots', content: 'noindex' },
+    ],
   }),
   component: AnalyticsPage,
 });
 
 const PW_KEY = "analytics_pw";
 
-type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals";
+type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals" | "projects" | "engagement" | "health";
 
 function AnalyticsPage() {
   const fetchSummary = useServerFn(getAnalyticsSummary);
@@ -198,7 +210,10 @@ function AnalyticsPage() {
     { key: "pages", label: "Pages", icon: FileText },
     { key: "locations", label: "Locations", icon: Globe },
     { key: "tech", label: "Tech", icon: MonitorSmartphone },
-    { key: "goals", label: "Goals", icon: Target },
+    { key: "goals", label: "Visitor interest", icon: Target },
+    { key: "projects", label: "Project interest", icon: FolderGit2 },
+    { key: "engagement", label: "Engagement", icon: Clock },
+    { key: "health", label: "Site health", icon: Gauge },
     { key: "live", label: "Live feed", icon: Activity },
   ];
 
@@ -222,10 +237,12 @@ function AnalyticsPage() {
             const Icon = n.icon;
             const active = section === n.key;
             return (
-              <button
+              <Button
+                variant="ghost"
+                aria-label={n.label}
                 key={n.key}
                 onClick={() => setSection(n.key)}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
+                className={`w-full flex justify-start items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
                   active
                     ? "bg-primary/10 text-primary font-medium"
                     : "text-foreground/80 hover:bg-accent hover:text-foreground"
@@ -233,7 +250,7 @@ function AnalyticsPage() {
               >
                 <Icon className="h-4 w-4" />
                 {n.label}
-              </button>
+              </Button>
             );
           })}
         </nav>
@@ -278,15 +295,18 @@ function AnalyticsPage() {
       {/* Main */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
-        <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 md:px-6 gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto md:overflow-visible">
+        <header className="min-h-14 border-b border-border bg-card flex flex-wrap items-center justify-between px-4 md:px-6 gap-3 py-2">
+          <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto md:overflow-visible">
             {/* Mobile nav */}
-            <div className="md:hidden flex items-center gap-1">
+            <div className="md:hidden flex shrink-0 items-center gap-1">
               {nav.map((n) => {
                 const Icon = n.icon;
                 const active = section === n.key;
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={n.label}
                     key={n.key}
                     onClick={() => setSection(n.key)}
                     title={n.label}
@@ -297,11 +317,11 @@ function AnalyticsPage() {
                     }`}
                   >
                     <Icon className="h-4 w-4" />
-                  </button>
+                  </Button>
                 );
               })}
             </div>
-            <h2 className="hidden md:block text-lg font-semibold capitalize">{section}</h2>
+            <h2 className="hidden md:block text-lg font-semibold">{nav.find(n => n.key === section)?.label}</h2>
             <LiveBadge active={autoRefresh} />
             {newViews > 0 && (
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 text-xs font-medium animate-in fade-in slide-in-from-top-1">
@@ -379,6 +399,7 @@ function AnalyticsPage() {
             </div>
           )}
 
+          {data?.truncated && <p role="status" className="text-sm text-muted-foreground">This period exceeds 50,000 records. Select a shorter period for complete reports.</p>}
           {data && (
             <>
               {section === "overview" && <Overview data={data} lastUpdated={lastUpdated} days={days} />}
@@ -386,7 +407,10 @@ function AnalyticsPage() {
               {section === "pages" && <Pages data={data} />}
               {section === "locations" && <Locations data={data} />}
               {section === "tech" && <Tech data={data} />}
-              {section === "goals" && <Goals data={data} />}
+              {section === "goals" && <InterestReport data={data} />}
+              {section === "projects" && <ProjectReport data={data} />}
+              {section === "engagement" && <EngagementReport data={data} />}
+              {section === "health" && <HealthReport data={data} password={password} />}
               {section === "live" && <Live data={data} />}
             </>
           )}
@@ -590,46 +614,6 @@ function Tech({ data }: { data: AnalyticsSummary }) {
         </Section>
         <Section title="Operating systems">
           <RankList items={data.byOS.map((p) => ({ label: p.os, value: p.views }))} />
-        </Section>
-      </div>
-    </div>
-  );
-}
-
-function Goals({ data }: { data: AnalyticsSummary }) {
-  const resumeViews = data.events.find((e) => e.name === "resume_view")?.count ?? 0;
-  const resumeDownloads = data.events.find((e) => e.name === "resume_download")?.count ?? 0;
-  const emailClicks = data.events.find((e) => e.name === "contact_email_click")?.count ?? 0;
-  const linkedinClicks = data.events.find((e) => e.name === "contact_linkedin_click")?.count ?? 0;
-  const githubClicks = data.events.find((e) => e.name === "contact_github_click")?.count ?? 0;
-  const totalConversions = resumeViews + resumeDownloads + emailClicks + linkedinClicks + githubClicks;
-
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Stat label="Total conversions" value={totalConversions} icon={Target} accent />
-        <Stat label="Resume views" value={resumeViews} icon={Eye} />
-        <Stat label="Resume downloads" value={resumeDownloads} icon={Download} />
-        <Stat label="Contact clicks" value={emailClicks + linkedinClicks + githubClicks} icon={Mail} />
-      </div>
-      <div className="grid md:grid-cols-2 gap-6">
-        <Section title="Resume funnel">
-          <RankList
-            items={[
-              { label: "View resume", value: resumeViews },
-              { label: "Download resume", value: resumeDownloads },
-              { label: "Download / view ratio", value: resumeViews ? Math.round((resumeDownloads / resumeViews) * 100) : 0 },
-            ]}
-          />
-        </Section>
-        <Section title="Contact links">
-          <RankList
-            items={[
-              { label: "Email", value: emailClicks },
-              { label: "LinkedIn", value: linkedinClicks },
-              { label: "GitHub", value: githubClicks },
-            ]}
-          />
         </Section>
       </div>
     </div>
