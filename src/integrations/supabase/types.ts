@@ -28,6 +28,7 @@ export type Database = {
           org: string | null
           os: string | null
           path: string
+          ref_code: string | null
           referrer: string | null
           region: string | null
           screen_size: string | null
@@ -35,8 +36,10 @@ export type Database = {
           utm_campaign: string | null
           utm_medium: string | null
           utm_source: string | null
+          visit_id: string | null
           visitor_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           city?: string | null
@@ -50,6 +53,7 @@ export type Database = {
           org?: string | null
           os?: string | null
           path: string
+          ref_code?: string | null
           referrer?: string | null
           region?: string | null
           screen_size?: string | null
@@ -57,6 +61,7 @@ export type Database = {
           utm_campaign?: string | null
           utm_medium?: string | null
           utm_source?: string | null
+          visit_id?: string | null
           visitor_hash?: string | null
         }
         Update: {
@@ -72,6 +77,7 @@ export type Database = {
           org?: string | null
           os?: string | null
           path?: string
+          ref_code?: string | null
           referrer?: string | null
           region?: string | null
           screen_size?: string | null
@@ -79,7 +85,27 @@ export type Database = {
           utm_campaign?: string | null
           utm_medium?: string | null
           utm_source?: string | null
+          visit_id?: string | null
           visitor_hash?: string | null
+        }
+        Relationships: []
+      }
+      analytics_privacy_settings: {
+        Row: {
+          id: boolean
+          retention_days: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          retention_days?: number | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          retention_days?: number | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -103,8 +129,10 @@ export type Database = {
           utm_campaign: string | null
           utm_medium: string | null
           utm_source: string | null
+          visit_id: string | null
           visitor_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           city?: string | null
@@ -124,6 +152,7 @@ export type Database = {
           utm_campaign?: string | null
           utm_medium?: string | null
           utm_source?: string | null
+          visit_id?: string | null
           visitor_hash?: string | null
         }
         Update: {
@@ -145,6 +174,7 @@ export type Database = {
           utm_campaign?: string | null
           utm_medium?: string | null
           utm_source?: string | null
+          visit_id?: string | null
           visitor_hash?: string | null
         }
         Relationships: []
@@ -156,6 +186,7 @@ export type Database = {
           id: string
           label: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -177,6 +208,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -203,6 +235,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      portfolio_browser_counts: { Args: { p_since: string }; Returns: Json }
+      set_portfolio_retention: { Args: { p_days: number }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user"

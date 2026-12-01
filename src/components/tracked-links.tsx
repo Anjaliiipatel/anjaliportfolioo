@@ -30,6 +30,8 @@ export function TrackedLinks({ password }: { password: string }) {
   };
   useEffect(() => {
     void refresh();
+    const timer = setInterval(() => { void refresh(); }, 10000);
+    return () => clearInterval(timer);
   }, [password]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async (e: React.FormEvent) => {
@@ -62,6 +64,8 @@ export function TrackedLinks({ password }: { password: string }) {
 
   return (
     <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">Outcomes count visits with résumé or contact clicks, not confirmed downloads or identities. Older visits without matching action references remain unattributed; forwarded links keep the same label. Counts cover retained history, independent of the date filter.</p>
+      {links?.some(l => l.truncated) && <p role="status" className="text-sm text-muted-foreground">Link outcomes are limited to the latest 50,000 records.</p>}
       <div className="rounded-lg border border-border bg-card p-4 space-y-3">
         <div>
           <h2 className="text-sm font-semibold">Create a tracked link</h2>
@@ -98,6 +102,9 @@ export function TrackedLinks({ password }: { password: string }) {
                 <th className="py-2 px-3 font-medium">Label</th>
                 <th className="py-2 px-3 font-medium">Link</th>
                 <th className="py-2 px-3 font-medium">Visits</th>
+                <th className="py-2 px-3 font-medium">Résumé visits</th>
+                <th className="py-2 px-3 font-medium">Contact visits</th>
+                <th className="py-2 px-3 font-medium">Attributed visits</th>
                 <th className="py-2 px-3 font-medium">Last visit</th>
                 <th className="py-2 px-3" />
               </tr>
@@ -108,6 +115,9 @@ export function TrackedLinks({ password }: { password: string }) {
                   <td className="py-2 px-3 font-medium">{l.label}</td>
                   <td className="py-2 px-3 font-mono text-xs whitespace-nowrap">{`${SITE}/?r=${l.code}`}</td>
                   <td className="py-2 px-3">{l.visits}</td>
+                  <td className="py-2 px-3 tabular-nums">{l.resumeVisits}</td>
+                  <td className="py-2 px-3 tabular-nums">{l.contactVisits}</td>
+                  <td className="py-2 px-3 tabular-nums">{l.attributedVisits}</td>
                   <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
                     {l.lastVisit ? new Date(l.lastVisit).toLocaleString() : "—"}
                   </td>

@@ -182,6 +182,11 @@ function getRefCode(): string | null {
 }
 
 let lastTracked = "";
+let portfolioVisitId: string | null = null;
+function getPortfolioVisitId() {
+  portfolioVisitId ??= crypto.randomUUID();
+  return portfolioVisitId;
+}
 
 export async function trackPageView(path: string) {
   if (!canTrackPortfolio() || path !== '/') return;
@@ -191,13 +196,17 @@ export async function trackPageView(path: string) {
   if (key === lastTracked) return;
   lastTracked = key;
 
+  const refCode = getRefCode();
+  const visitId = getPortfolioVisitId();
+
   const geo = await fetchGeo();
   if (!canTrackPortfolio()) return;
   const common = buildCommonPayload(path);
 
   await supabase.from("page_views").insert({
     ...common,
-    ref_code: getRefCode(),
+    ref_code: refCode,
+    visit_id: visitId,
     country: geo.country,
     region: geo.region,
     city: geo.city,
@@ -219,6 +228,8 @@ export async function trackEvent(
 ) {
   if (!canTrackPortfolio()) return;
 
+  const refCode = getRefCode();
+  const visitId = getPortfolioVisitId();
   const geo = await fetchGeo();
   if (!canTrackPortfolio()) return;
   const common = buildCommonPayload(window.location.pathname);
@@ -233,6 +244,8 @@ export async function trackEvent(
   await supabase.from("analytics_events").insert({
     name,
     ...common,
+    ref_code: refCode,
+    visit_id: visitId,
     country: geo.country,
     region: geo.region,
     city: geo.city,

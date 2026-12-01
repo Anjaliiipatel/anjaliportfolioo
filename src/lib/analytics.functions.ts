@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { buildInsights, type AnalyticsInsights } from './analytics-insights';
 import resume from '@/assets/resume.pdf.asset.json';
 import headshot from '@/assets/headshot.png.asset.json';
+import { linkOutcomes, weeklyComparison, validRetention, retentionCutoff } from './analytics-followup';
 
 export type RecentVisit = {
   created_at: string;
@@ -49,6 +50,8 @@ export type AnalyticsSummary = {
   recent: RecentVisit[];
   insights: AnalyticsInsights;
   truncated: boolean;
+  weekly: ReturnType<typeof weeklyComparison>;
+  browsers: { firstTime: number; returning: number };
 };
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -80,7 +83,8 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
     const since = new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
     const prevSince = new Date(now - 2 * days * 24 * 60 * 60 * 1000).toISOString();
 
-    const [viewsRes, prevViewsRes, eventsRes, linksRes] = await Promise.all([
+    const weeklySince = new Date(now - 14 * 86400000).toISOString();
+    const [viewsRes, prevViewsRes, eventsRes, linksRes, weeklyViews, weeklyEvents, browsers] = await Promise.all([
       supabaseAdmin
         .from("page_views")
         .select(
@@ -102,12 +106,18 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
         .order('created_at', { ascending: false })
         .limit(50000),
       supabaseAdmin.from("tracked_links").select("code,label"),
+      supabaseAdmin.from('page_views').select('created_at').eq('path', '/').gte('created_at', weeklySince).lt('created_at', new Date(now).toISOString()).limit(50000),
+      supabaseAdmin.from('analytics_events').select('name,metadata,visitor_hash,created_at').in('name', ['resume_view', 'resume_download', 'contact_email_click', 'contact_linkedin_click', 'contact_github_click']).gte('created_at', weeklySince).limit(50000),
+      supabaseAdmin.rpc('portfolio_browser_counts', { p_since: since }),
     ]);
     const linkLabels = new Map((linksRes.data ?? []).map((l) => [l.code, l.label]));
 
     if (viewsRes.error) throw new Error(viewsRes.error.message);
     if (prevViewsRes.error) throw new Error(prevViewsRes.error.message);
     if (eventsRes.error) throw new Error(eventsRes.error.message);
+    if (linksRes.error || weeklyViews.error || weeklyEvents.error || browsers.error) throw new Error('Could not load complete analytics.');
+    const browserData = browsers.data;
+    if (!browserData || typeof browserData !== 'object' || Array.isArray(browserData)) throw new Error('Could not load visitor history.');
 
     const safe = viewsRes.data ?? [];
     const totalViews = safe.length;
@@ -204,7 +214,9 @@ export const getAnalyticsSummary = createServerFn({ method: "POST" })
       events: eventCounts.map((x) => ({ name: x.key, count: x.views })),
       recent,
       insights: buildInsights(safe, eventRows, now),
-      truncated: safe.length === 50000 || eventRows.length === 50000,
+      truncated: [safe, eventRows, weeklyViews.data ?? [], weeklyEvents.data ?? []].some(rows => rows.length === 50000),
+      weekly: weeklyComparison(weeklyViews.data ?? [], weeklyEvents.data ?? [], now),
+      browsers: { firstTime: Number(browserData['firstTime'] ?? 0), returning: Number(browserData['returning'] ?? 0) },
     };
   });
 
@@ -230,7 +242,7 @@ export const checkPortfolioLinks = createServerFn({ method: 'POST' })
     return { checkedAt: new Date().toISOString(), links };
   });
 
-export type TrackedLink = { id: string; code: string; label: string; created_at: string; visits: number; lastVisit: string | null };
+export type TrackedLink = { id: string; code: string; label: string; created_at: string; visits: number; lastVisit: string | null; resumeVisits: number; contactVisits: number; attributedVisits: number; truncated: boolean };
 
 function assertPassword(password: unknown) {
   const expected = process.env['ANALYTICS_DASHBOARD_TOKEN'] ?? '';
@@ -242,17 +254,25 @@ export const listTrackedLinks = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<TrackedLink[]> => {
     assertPassword(data.password);
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const [links, views] = await Promise.all([
+    const [links, views, events] = await Promise.all([
       supabaseAdmin.from('tracked_links').select('id,code,label,created_at').order('created_at', { ascending: false }),
-      supabaseAdmin.from('page_views').select('ref_code,created_at').not('ref_code', 'is', null).order('created_at', { ascending: false }).limit(50000),
+      supabaseAdmin.from('page_views').select('ref_code,created_at,visitor_hash,visit_id').not('ref_code', 'is', null).order('created_at', { ascending: false }).limit(50000),
+      supabaseAdmin.from('analytics_events').select('name,metadata,ref_code,visit_id,visitor_hash,created_at').not('ref_code', 'is', null).order('created_at', { ascending: false }).limit(50000),
     ]);
     if (links.error) throw new Error(links.error.message);
+    if (views.error || events.error) throw new Error('Could not load link outcomes.');
+    const outcomes = linkOutcomes(views.data ?? [], events.data ?? []);
     const stats = new Map<string, { visits: number; last: string }>();
     for (const v of views.data ?? []) {
-      const s = stats.get(v.ref_code!);
-      if (s) s.visits++; else stats.set(v.ref_code!, { visits: 1, last: v.created_at });
+      if (!v.ref_code) continue;
+      const s = stats.get(v.ref_code);
+      if (s) s.visits++; else stats.set(v.ref_code, { visits: 1, last: v.created_at });
     }
-    return (links.data ?? []).map((l) => ({ ...l, visits: stats.get(l.code)?.visits ?? 0, lastVisit: stats.get(l.code)?.last ?? null }));
+    return (links.data ?? []).map((l) => ({ ...l, visits: stats.get(l.code)?.visits ?? 0, lastVisit: stats.get(l.code)?.last ?? null,
+      resumeVisits: outcomes.get(l.code)?.resumeVisits ?? 0, contactVisits: outcomes.get(l.code)?.contactVisits ?? 0,
+      attributedVisits: new Set((views.data ?? []).filter(v => v.ref_code === l.code && v.visit_id).map(v => v.visit_id)).size,
+      truncated: views.data?.length === 50000 || events.data?.length === 50000,
+    }));
   });
 
 export const createTrackedLink = createServerFn({ method: 'POST' })
@@ -279,5 +299,47 @@ export const deleteTrackedLink = createServerFn({ method: 'POST' })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error } = await supabaseAdmin.from('tracked_links').delete().eq('id', String(data.id));
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getAnalyticsPrivacy = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string }) => data)
+  .handler(async ({ data }) => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const result = await supabaseAdmin.from('analytics_privacy_settings').select('retention_days,updated_at').eq('id', true).single();
+    if (result.error) throw new Error('Could not load privacy settings.');
+    return result.data;
+  });
+
+export const setAnalyticsPrivacy = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string; days: number | null; confirmed: boolean }) => {
+    if (!validRetention(data.days) || data.confirmed !== true) throw new Error('Confirm a valid retention choice.');
+    return data;
+  })
+  .handler(async ({ data }) => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const result = data.days === null
+      ? await supabaseAdmin.from('analytics_privacy_settings').update({ retention_days: null, updated_at: new Date().toISOString() }).eq('id', true)
+      : await supabaseAdmin.rpc('set_portfolio_retention', { p_days: data.days });
+    if (result.error) throw new Error('Could not update retention.');
+    return { ok: true };
+  });
+
+export const deleteOlderAnalytics = createServerFn({ method: 'POST' })
+  .inputValidator((data: { password: string; days: number; confirmed: boolean }) => {
+    if (!validRetention(data.days) || data.days === null || data.confirmed !== true) throw new Error('Confirm a valid cleanup period.');
+    return data;
+  })
+  .handler(async ({ data }) => {
+    assertPassword(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const cutoff = retentionCutoff(data.days);
+    const results = await Promise.all([
+      supabaseAdmin.from('page_views').delete().lt('created_at', cutoff),
+      supabaseAdmin.from('analytics_events').delete().lt('created_at', cutoff),
+    ]);
+    if (results.some(r => r.error)) throw new Error('Cleanup did not fully finish. Please try again.');
     return { ok: true };
   });

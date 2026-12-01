@@ -1,0 +1,4 @@
+REVOKE ALL ON public.analytics_privacy_settings FROM PUBLIC,anon,authenticated;
+ALTER TABLE public.page_views ADD CONSTRAINT page_views_visit_id_format CHECK (visit_id IS NULL OR visit_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') NOT VALID;
+ALTER TABLE public.analytics_events ADD CONSTRAINT analytics_events_visit_id_format CHECK (visit_id IS NULL OR visit_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') NOT VALID;
+ALTER TABLE public.analytics_events ADD CONSTRAINT analytics_events_ref_code_format CHECK (ref_code IS NULL OR ref_code ~ '^[a-z0-9]{6,16}$') NOT VALID;

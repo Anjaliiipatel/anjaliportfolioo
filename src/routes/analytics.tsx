@@ -9,6 +9,7 @@ import {
 } from "@/lib/analytics.functions";
 import { isOwner, setOwner } from "@/lib/analytics-tracker";
 import { TrackedLinks } from "@/components/tracked-links";
+import { WeeklyReport, BrowserReport, AnalyticsPrivacy } from '@/components/analytics-followup';
 import { InterestReport, ProjectReport, EngagementReport, HealthReport } from "@/components/analytics-reports";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +39,7 @@ import {
   FolderGit2,
   Gauge,
   Link2,
+  Shield,
 } from "lucide-react";
 
 
@@ -58,7 +60,7 @@ export const Route = createFileRoute("/analytics")({
 
 const PW_KEY = "analytics_pw";
 
-type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals" | "projects" | "engagement" | "health" | "links";
+type SectionKey = "overview" | "visitors" | "pages" | "locations" | "tech" | "live" | "goals" | "projects" | "engagement" | "health" | "links" | "privacy";
 
 function AnalyticsPage() {
   const fetchSummary = useServerFn(getAnalyticsSummary);
@@ -218,6 +220,7 @@ function AnalyticsPage() {
     { key: "health", label: "Site health", icon: Gauge },
     { key: "live", label: "Live feed", icon: Activity },
     { key: "links", label: "Tracked links", icon: Link2 },
+    { key: "privacy", label: "Privacy & history", icon: Shield },
   ];
 
   return (
@@ -416,6 +419,7 @@ function AnalyticsPage() {
               {section === "health" && <HealthReport data={data} password={password} />}
               {section === "live" && <Live data={data} />}
               {section === "links" && <TrackedLinks password={password} />}
+              {section === "privacy" && <AnalyticsPrivacy password={password} onChanged={() => { void load(password, days); }} />}
             </>
           )}
         </main>
@@ -453,6 +457,7 @@ function Overview({ data, lastUpdated, days }: { data: AnalyticsSummary; lastUpd
 
   return (
     <div className="space-y-6">
+      <WeeklyReport data={data} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Stat
           label="Active now"
@@ -520,6 +525,7 @@ function Visitors({ data }: { data: AnalyticsSummary }) {
     : "0";
   return (
     <div className="space-y-6">
+      <BrowserReport data={data} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Stat label="Unique visitors" value={data.uniqueVisitors} icon={Users} accent />
         <Stat label="Total views" value={data.totalViews} icon={Eye} />

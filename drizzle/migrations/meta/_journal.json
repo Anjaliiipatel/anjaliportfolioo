@@ -8,6 +8,20 @@
       "when": 1796056648912,
       "tag": "0000_tracked_links",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796153167161,
+      "tag": "0001_analytics_outcomes_and_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796153300313,
+      "tag": "0002_restrict_analytics_privacy_access",
+      "breakpoints": true
     }
   ]
 }
