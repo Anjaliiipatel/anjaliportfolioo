@@ -334,7 +334,7 @@ const leadership = [
   {
     role: "Technology & Logistics Chair",
     org: "Gujarati Club Association at Purdue",
-    period: "June 2026 – Present",
+    period: "June 2026 – Dec 2026",
     bullets: [
       "Coordinate event logistics and operational planning for cultural and professional development events",
       "Manage technology resources and support event execution",
